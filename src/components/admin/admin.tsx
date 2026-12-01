@@ -43,6 +43,7 @@ export function Admin({ tab }: { tab: string }) {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [sectionFilter, setSectionFilter] = useState("");
   const [edit, setEdit] = useState<Row | null>(null);
   const [entity, setEntity] = useState("people");
   const [busy, setBusy] = useState(false);
@@ -113,7 +114,7 @@ export function Admin({ tab }: { tab: string }) {
               patronymic: "",
               role: "",
               department: "",
-              section_id: data.sections[0]?.id || "",
+              section_id: sectionFilter || data.sections[0]?.id || "",
               photo_url: "",
               focus_x: 50,
               focus_y: 50,
@@ -374,6 +375,25 @@ export function Admin({ tab }: { tab: string }) {
       )}
       {["people", "sections", "lessons"].includes(tab) && (
         <>
+          {tab === "people" && (
+            <div className="card panel" style={{ marginBottom: 20 }}>
+              <h2>Люди университета</h2>
+              <p>
+                Всего карточек: {data.people.length}. В каждом разделе может
+                быть любое количество людей.
+              </p>
+              <button
+                className="button primary"
+                onClick={() => open("people")}
+                disabled={!data.sections.length}
+              >
+                <Plus size={18} /> Добавить человека
+              </button>
+              {!data.sections.length && (
+                <p>Сначала создайте раздел во вкладке «Разделы».</p>
+              )}
+            </div>
+          )}
           <div className="toolbar">
             <input
               placeholder="Поиск"
@@ -391,10 +411,27 @@ export function Admin({ tab }: { tab: string }) {
               <option value="draft">Черновики</option>
               {tab === "people" && <option value="archived">Архив</option>}
             </select>
-            <button className="button primary" onClick={() => open(tab)}>
-              <Plus size={18} />
-              Добавить
-            </button>
+            {tab === "people" && (
+              <select
+                aria-label="Фильтр по разделу"
+                value={sectionFilter}
+                onChange={(e) => setSectionFilter(e.target.value)}
+              >
+                <option value="">Все разделы ({data.people.length})</option>
+                {data.sections.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title} (
+                    {data.people.filter((p) => p.section_id === s.id).length})
+                  </option>
+                ))}
+              </select>
+            )}
+            {tab !== "people" && (
+              <button className="button primary" onClick={() => open(tab)}>
+                <Plus size={18} />
+                Добавить
+              </button>
+            )}
           </div>
           <div className="card table-wrap">
             <table>
@@ -414,6 +451,9 @@ export function Admin({ tab }: { tab: string }) {
                 )
                   .filter(
                     (r) =>
+                      (tab !== "people" ||
+                        !sectionFilter ||
+                        r.section_id === sectionFilter) &&
                       JSON.stringify(r)
                         .toLowerCase()
                         .includes(query.toLowerCase()) &&
@@ -681,6 +721,14 @@ export function Admin({ tab }: { tab: string }) {
             }}
           >
             {error && <div className="notice error">{error}</div>}
+            {entity === "people" && !edit.id && (
+              <p className="notice">
+                Заполните имя и должность, выберите раздел и загрузите
+                фотографию. Включите «Опубликовано», чтобы карточка появилась в
+                обучении, тренировке и экзамене. Для включения в конкретный урок
+                выберите человека во вкладке «Уроки».
+              </p>
+            )}
             <div className="form-grid">
               {entity === "people" ? (
                 <>

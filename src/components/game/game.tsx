@@ -7,12 +7,14 @@ import { Portrait, ProgressBar, Empty, Modal } from "@/components/ui";
 import { Mascot } from "@/components/mascot";
 import {
   generateQuestions,
+  generateLessonQuestions,
   generateExamQuestions,
   publicQuestion,
   applyProgress,
   gameResult,
 } from "@/lib/game/engine";
 import { fullName } from "@/lib/config";
+import { lessonPeople, lessonScope } from "@/lib/game/lesson-scope";
 import type { GameConfig } from "./setup";
 import type { GameSession, Question, AnswerResult, GameResult } from "@/types";
 type LocalState = {
@@ -21,6 +23,7 @@ type LocalState = {
   correct: boolean[];
   attempts: Record<number, number>;
   settled: boolean;
+  lessonScope?: string;
 };
 async function api(path: string, body?: unknown) {
   const r = await fetch(
@@ -132,6 +135,15 @@ export function Game({
           sessionStorage.setItem(key, s.id);
           setSession(s);
         } else {
+          const lesson =
+            config.mode === "lesson"
+              ? content.lessons.find((l) => l.id === config.lesson_id)
+              : undefined;
+          if (config.mode === "lesson" && !lesson)
+            throw new Error("Урок не найден");
+          const currentScope = lesson
+            ? lessonScope(content.people, lesson, content.lessons)
+            : undefined;
           const saved = localStorage.getItem(key);
           if (saved) {
             try {
@@ -140,7 +152,8 @@ export function Game({
                 state.session &&
                 Array.isArray(state.questions) &&
                 state.questions.length &&
-                !state.settled
+                !state.settled &&
+                state.lessonScope === currentScope
               ) {
                 local.current = state;
                 setSession(state.session);
@@ -152,14 +165,21 @@ export function Game({
               /* Start a clean session if browser storage is damaged. */
             }
           }
-          const lesson = content.lessons.find((l) => l.id === config.lesson_id);
-          const people = content.people.filter(
-            (p) =>
-              (!config.section_id || p.section_id === config.section_id) &&
-              (!lesson || lesson.person_ids.includes(p.id)),
-          );
-          let questions =
-            config.mode === "exam"
+          const people = lesson
+            ? lessonPeople(content.people, lesson, content.lessons)
+            : content.people.filter(
+                (p) => !config.section_id || p.section_id === config.section_id,
+              );
+          let questions = lesson
+            ? generateLessonQuestions(
+                people,
+                lesson.types.filter((t) =>
+                  content.settings.enabled_types.includes(t),
+                ),
+                lesson.question_count,
+                Object.keys(progress.mistakes),
+              )
+            : config.mode === "exam"
               ? generateExamQuestions(
                   content.people,
                   content.settings.enabled_types,
@@ -172,7 +192,7 @@ export function Game({
                 );
           if (config.mode === "mistakes")
             questions = questions.filter((q) => q.key in progress.mistakes);
-          questions = questions.slice(0, config.count);
+          if (!lesson) questions = questions.slice(0, config.count);
           if (!questions.length)
             throw new Error(
               "Для выбранного режима пока недостаточно подходящих данных. Выберите другой раздел или формат.",
@@ -191,6 +211,7 @@ export function Game({
             correct: [],
             attempts: {},
             settled: false,
+            lessonScope: currentScope,
           };
           local.current = state;
           localStorage.setItem(key, JSON.stringify(state));

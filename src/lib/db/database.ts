@@ -150,6 +150,7 @@ async function connect(): Promise<Database> {
         [2, "002_scoring.sql"],
         [3, "003_rewards_ranking.sql"],
         [4, "004_public_ranking.sql"],
+        [5, "005_lesson_description.sql"],
       ] as const) {
         const appliedMigration = await tx.query(
           "select version from schema_migrations where version=$1",

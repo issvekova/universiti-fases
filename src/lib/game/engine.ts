@@ -149,6 +149,42 @@ export function generateQuestions(
     )
     .slice(0, count);
 }
+// Cover every lesson member as a question subject, not merely a distractor.
+// The configured count is a target: coverage can require a longer lesson.
+export function generateLessonQuestions(
+  people: Person[],
+  types: QuestionType[],
+  count: number,
+  priority: string[] = [],
+): Question[] {
+  const pool = generateQuestions(people, types, Infinity, priority);
+  const uncovered = new Set(
+    people.filter((p) => p.published && !p.archived).map((p) => p.id),
+  );
+  const selected: Question[] = [];
+  const selectedKeys = new Set<string>();
+  for (const q of pool) {
+    if (!q.person_ids.some((id) => uncovered.has(id))) continue;
+    selected.push(q);
+    selectedKeys.add(q.key);
+    q.person_ids.forEach((id) => uncovered.delete(id));
+    if (!uncovered.size) break;
+  }
+  if (uncovered.size) {
+    const names = people.filter((p) => uncovered.has(p.id)).map(fullName);
+    throw new Error(
+      `Не удалось составить задания для всех людей урока: ${names.join(", ")}. Проверьте фотографии, имена, должности и доступные форматы заданий.`,
+    );
+  }
+  for (const q of pool) {
+    if (selected.length >= count) break;
+    if (!selectedKeys.has(q.key)) {
+      selected.push(q);
+      selectedKeys.add(q.key);
+    }
+  }
+  return shuffle(selected);
+}
 // Stable format quotas make exams comparable; shuffle people and question order.
 export function generateExamQuestions(
   people: Person[],

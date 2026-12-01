@@ -10,10 +10,13 @@ import { getContent } from "@/lib/data/content";
 import { startSchema } from "@/lib/validation";
 import {
   generateQuestions,
+  generateLessonQuestions,
   generateExamQuestions,
   publicQuestion,
 } from "@/lib/game/engine";
 import type { Question, Progress } from "@/types";
+import { lessonPeople, lessonScope } from "@/lib/game/lesson-scope";
+import { checkLessonSession } from "@/lib/server/lesson-session";
 export async function POST(request: Request) {
   try {
     checkOrigin(request);
@@ -41,29 +44,46 @@ export async function POST(request: Request) {
       )
         throw new HttpError("Сначала пройдите предыдущий урок", 403);
     }
-    const people = content.people.filter(
-      (p) =>
-        content.sections.some((s) => s.id === p.section_id) &&
-        (!lesson || lesson.person_ids.includes(p.id)) &&
-        (body.mode === "exam" ||
-          !body.section_id ||
-          p.section_id === body.section_id),
-    );
+    const people = lesson
+      ? lessonPeople(content.people, lesson, content.lessons)
+      : content.people.filter(
+          (p) =>
+            content.sections.some((s) => s.id === p.section_id) &&
+            (body.mode === "exam" ||
+              !body.section_id ||
+              p.section_id === body.section_id),
+        );
     const types = (
       body.mode === "exam"
         ? content.settings.enabled_types
         : lesson?.types || body.types
     ).filter((t) => content.settings.enabled_types.includes(t));
-    let questions =
-      body.mode === "exam"
-        ? generateExamQuestions(people, types)
-        : generateQuestions(people, types, 500, Object.keys(progress.mistakes));
-    if (body.mode === "mistakes")
-      questions = questions.filter((q) => q.key in progress.mistakes);
-    questions = questions.slice(
-      0,
-      lesson?.question_count || (body.mode === "exam" ? 20 : body.count),
-    );
+    let questions;
+    if (lesson) {
+      try {
+        questions = generateLessonQuestions(
+          people,
+          types,
+          lesson.question_count,
+          Object.keys(progress.mistakes),
+        );
+      } catch (error) {
+        throw new HttpError((error as Error).message);
+      }
+    } else {
+      questions =
+        body.mode === "exam"
+          ? generateExamQuestions(people, types)
+          : generateQuestions(
+              people,
+              types,
+              500,
+              Object.keys(progress.mistakes),
+            );
+      if (body.mode === "mistakes")
+        questions = questions.filter((q) => q.key in progress.mistakes);
+      questions = questions.slice(0, body.mode === "exam" ? 20 : body.count);
+    }
     if (!questions.length)
       throw new HttpError("Недостаточно материалов для этого режима");
     const { data, error } = await db
@@ -74,7 +94,18 @@ export async function POST(request: Request) {
         lesson_id: lesson?.id || null,
         questions,
         public_questions: questions.map(publicQuestion),
-        settings: content.settings,
+        settings: {
+          ...content.settings,
+          ...(lesson
+            ? {
+                lesson_scope: lessonScope(
+                  content.people,
+                  lesson,
+                  content.lessons,
+                ),
+              }
+            : {}),
+        },
         total_lessons: content.lessons.length,
       })
       .select("id,mode,lesson_id,public_questions,index,answers")
@@ -96,6 +127,7 @@ export async function GET(request: Request) {
       .eq("user_id", user.id)
       .single();
     if (error || !data) throw new HttpError("Тренировка не найдена", 404);
+    await checkLessonSession(data);
     if (new Date(data.expires_at).getTime() < Date.now() && !data.complete)
       throw new HttpError("Тренировка истекла. Начните новую.", 410);
     const result = data.complete ? data.result : undefined;

@@ -1,8 +1,79 @@
 import { test, expect } from "@playwright/test";
-import sharp from 'sharp';
+import sharp from "sharp";
 import { demoPeople } from "../../src/lib/data/demo";
 import type { PublicQuestion } from "../../src/types";
 const password = "TestAccount-123!";
+test("owner adds a person beyond the initial dataset with a persistent photo", async ({
+  page,
+}) => {
+  await page.request.post("/api/auth", {
+    data: { action: "login", login: "admin", password: "OwnerFixture-123!" },
+  });
+  const before = await (await page.request.get("/api/admin")).json();
+  const section = before.sections[0];
+  await page.goto("/admin/people");
+  await page.getByLabel("Фильтр по разделу").selectOption(section.id);
+  await page
+    .getByRole("button", { name: "Добавить человека", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Фамилия", { exact: true }).fill("Тестовая");
+  await dialog.getByLabel("Имя", { exact: true }).fill("Марина");
+  await dialog
+    .getByLabel("Полная должность", { exact: true })
+    .fill("Координатор нового направления");
+  await expect(dialog.getByRole("combobox", { name: "Раздел", exact: true })).toHaveValue(
+    section.id,
+  );
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "new-person.png",
+    mimeType: "image/png",
+    buffer: await sharp({
+      create: { width: 4, height: 4, channels: 3, background: "#ffffff" },
+    })
+      .png()
+      .toBuffer(),
+  });
+  await expect(dialog.getByLabel("URL фотографии (HTTPS)")).toHaveValue(
+    /^\/api\/uploads\//,
+  );
+  await dialog.getByLabel("Опубликовано", { exact: true }).check();
+  await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  const after = await (await page.request.get("/api/admin")).json();
+  expect(after.people.length).toBe(before.people.length + 1);
+  expect(after.people.length).toBeGreaterThan(30);
+  const created = after.people.find(
+    (p: { id: string }) =>
+      !before.people.some((old: { id: string }) => old.id === p.id),
+  );
+  expect(created).toMatchObject({
+    first_name: "Марина",
+    last_name: "Тестовая",
+    section_id: section.id,
+    published: true,
+  });
+  expect(
+    after.people.filter(
+      (p: { section_id: string }) => p.section_id === section.id,
+    ).length,
+  ).toBeGreaterThan(10);
+  for (const old of before.people)
+    expect(after.people.find((p: { id: string }) => p.id === old.id)).toEqual(
+      old,
+    );
+  expect((await page.request.get(created.photo_url)).status()).toBe(200);
+  await page.goto("/people");
+  await expect(page.locator(".person-card")).toHaveCount(
+    after.people.filter(
+      (p: { published: boolean; archived: boolean }) =>
+        p.published && !p.archived,
+    ).length,
+  );
+  const archived = await page.request.post("/api/admin", {data:{entity:"people",data:{...created,archived:true}}});
+  expect(archived.status()).toBe(200);
+});
 test("registration, server progress, another browser and access denial", async ({
   page,
   browser,
@@ -117,7 +188,11 @@ test("owner exclusively edits people, including persistent photos", async ({
       file: {
         name: "portrait.png",
         mimeType: "image/png",
-        buffer: await sharp({create:{width:4,height:4,channels:3,background:'#ffffff'}}).png().toBuffer(),
+        buffer: await sharp({
+          create: { width: 4, height: 4, channels: 3, background: "#ffffff" },
+        })
+          .png()
+          .toBuffer(),
       },
     },
   });

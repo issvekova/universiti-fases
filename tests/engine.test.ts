@@ -12,7 +12,49 @@ import {
 import { emptyProgress, questionLabels } from "@/lib/config";
 import { personSchema, nicknameSchema } from "@/lib/validation";
 import type { QuestionType } from "@/types";
+import { lessonPeople, lessonScope } from "@/lib/game/lesson-scope";
+import { fullName, roleLabel } from "@/lib/config";
 describe("question engine", () => {
+  it("keeps all lesson questions and distractors inside the current section after a person moves", () => {
+    const lesson = demoLessons[0];
+    const moved = demoPeople.map((p, i) =>
+      i === 0 ? { ...p, section_id: demoPeople[10].section_id } : p,
+    );
+    const allowed = lessonPeople(moved, lesson);
+    expect(allowed).toHaveLength(4);
+    expect(lessonScope(moved, lesson)).not.toBe(
+      lessonScope(demoPeople, lesson),
+    );
+    expect(lessonScope([...moved].reverse(), lesson)).toBe(
+      lessonScope(moved, lesson),
+    );
+    const names = allowed.map(fullName),
+      roles = allowed.map(roleLabel);
+    for (const q of generateQuestions(
+      allowed,
+      Object.keys(questionLabels) as QuestionType[],
+      500,
+    )) {
+      expect(q.person_ids.every((id) => allowed.some((p) => p.id === id))).toBe(
+        true,
+      );
+      for (const option of [...q.options, ...(q.left || [])]) {
+        if (option.person)
+          expect(option.person.section_id).toBe(lesson.section_id);
+      }
+      if (["name", "matching"].includes(q.type))
+        expect(q.options.every((o) => names.includes(o.label))).toBe(true);
+      if (q.type === "role")
+        expect(q.options.every((o) => roles.includes(o.label))).toBe(true);
+      if (q.type === "boolean")
+        expect(roles.some((r) => q.statement === `Этот человек — ${r}`)).toBe(
+          true,
+        );
+    }
+    expect(
+      lessonPeople(moved, { ...lesson, person_ids: [demoPeople[0].id] }),
+    ).toEqual([]);
+  });
   it("balances exam formats with stable quotas and no duplicate questions", () => {
     for (let i = 0; i < 5; i++) {
       const questions = generateExamQuestions(

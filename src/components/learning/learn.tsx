@@ -11,6 +11,11 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/provider";
 import { ProgressBar, Empty } from "@/components/ui";
+import { lessonPeople } from "@/lib/game/lesson-scope";
+const peoplePlural = new Intl.PluralRules("ru");
+function formatPeople(count: number) {
+  return `${count} ${peoplePlural.select(count) === "few" ? "человека" : "человек"}`;
+}
 export function Learn({ slug }: { slug?: string }) {
   const { content, progress } = useApp();
   const sections = slug
@@ -51,8 +56,10 @@ export function Learn({ slug }: { slug?: string }) {
                 <p>{s.description}</p>
                 <div className="progress-label">
                   <span>
-                    {content.people.filter((p) => p.section_id === s.id).length}{" "}
-                    людей
+                    {formatPeople(
+                      content.people.filter((p) => p.section_id === s.id)
+                        .length,
+                    )}
                   </span>
                   <strong>
                     {done} / {lessons.length} урока
@@ -88,6 +95,11 @@ export function Learn({ slug }: { slug?: string }) {
                 {content.lessons
                   .filter((l) => l.section_id === s.id)
                   .map((l, i, lessons) => {
+                    const peopleCount = lessonPeople(
+                      content.people,
+                      l,
+                      content.lessons,
+                    ).length;
                     const done = progress.lessons.includes(l.id);
                     const unlocked =
                       l.unlocked ||
@@ -112,8 +124,8 @@ export function Learn({ slug }: { slug?: string }) {
                           <h3>{l.title}</h3>
                           <p>{l.description}</p>
                           <span className="muted">
-                            {l.person_ids.length} людей · {l.question_count}{" "}
-                            заданий
+                            {formatPeople(peopleCount)} · до{" "}
+                            {Math.max(l.question_count, peopleCount)} заданий
                           </span>
                           <div style={{ marginTop: 14 }}>
                             {unlocked || done ? (
