@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
 test("six question modes, exam secrecy and error review", async ({ page }) => {
+  // Reproduce HTTP / older mobile browser behavior before application code loads.
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis.crypto, "randomUUID", {
+      value: undefined,
+      configurable: true,
+    });
+  });
   for (const type of [
     "name",
     "role",

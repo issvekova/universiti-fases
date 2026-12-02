@@ -1,3 +1,4 @@
+import { randomId } from "@/lib/random-id";
 import type {
   Person,
   Question,
@@ -61,7 +62,7 @@ export function generateQuestions(
         ...(type.startsWith("photo") ? { person: x } : {}),
       }));
       let q: Question = {
-        id: crypto.randomUUID(),
+        id: randomId(),
         key: `${type}:${p.id}`,
         type,
         prompt:
@@ -121,12 +122,8 @@ export function generateQuestions(
       if (type.startsWith("photo")) q.person = undefined;
       // Tokens are session-specific: neither a person UUID nor equal IDs in
       // matching columns should disclose the correct answer to the browser.
-      const optionTokens = new Map(
-        q.options.map((o) => [o.id, crypto.randomUUID()]),
-      );
-      const leftTokens = new Map(
-        (q.left || []).map((o) => [o.id, crypto.randomUUID()]),
-      );
+      const optionTokens = new Map(q.options.map((o) => [o.id, randomId()]));
+      const leftTokens = new Map((q.left || []).map((o) => [o.id, randomId()]));
       q.answer =
         q.type === "matching"
           ? q.answer

@@ -14,6 +14,7 @@ import {
   gameResult,
 } from "@/lib/game/engine";
 import { fullName } from "@/lib/config";
+import { randomId } from "@/lib/random-id";
 import { lessonPeople, lessonScope } from "@/lib/game/lesson-scope";
 import type { GameConfig } from "./setup";
 import type { GameSession, Question, AnswerResult, GameResult } from "@/types";
@@ -198,7 +199,7 @@ export function Game({
               "Для выбранного режима пока недостаточно подходящих данных. Выберите другой раздел или формат.",
             );
           const s: GameSession = {
-            id: crypto.randomUUID(),
+            id: randomId(),
             mode: config.mode,
             lesson_id: config.lesson_id || null,
             questions: questions.map(publicQuestion),
@@ -239,7 +240,7 @@ export function Game({
           skip,
         ]);
         if (pendingRequest.current?.signature !== signature)
-          pendingRequest.current = { signature, id: crypto.randomUUID() };
+          pendingRequest.current = { signature, id: randomId() };
         response = await api("/api/game/answer", {
           session_id: session.id,
           index: session.index,
