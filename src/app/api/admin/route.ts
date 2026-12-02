@@ -27,7 +27,7 @@ export async function GET() {
         .from("profiles")
         .select("id,nickname,xp,blocked,created_at")
         .order("created_at", { ascending: false })
-        .limit(100),
+        .limit(300),
       db
         .from("xp_ledger")
         .select("*")

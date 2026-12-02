@@ -9,3 +9,7 @@ playwright-report/
 *.log
 .data/
 .backups/
+/local-export.sql
+/verify-export.sql
+/manifest.json
+/*.dump

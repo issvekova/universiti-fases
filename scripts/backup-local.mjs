@@ -1,89 +1,81 @@
-// Stop the development server before running this script.
+// Stop the application first. Never open the same PGlite directory twice.
 import { PGlite } from "@electric-sql/pglite";
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import {
+  readFile,
+  mkdir,
+  writeFile,
+  stat,
+  open,
+  unlink,
+} from "node:fs/promises";
 import path from "node:path";
-const dir = path.resolve(process.env.LOCAL_DATABASE_DIR || ".data/postgres");
+import { createLocalExport } from "./lib/local-export.mjs";
+
 try {
-  const pid = Number(await readFile(dir + ".owner", "utf8"));
-  let alive = true;
+  process.loadEnvFile(".env.local");
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
+if (process.env.DATABASE_URL)
+  throw new Error(
+    "This script exports local PGlite only. Use pg_dump for PostgreSQL.",
+  );
+const dir = path.resolve(process.env.LOCAL_DATABASE_DIR || ".data/postgres");
+// Fail on a wrong path instead of creating an empty database.
+await stat(path.join(dir, "PG_VERSION"));
+const lock = dir + ".owner";
+try {
+  const pid = Number(await readFile(lock, "utf8"));
+  if (!Number.isSafeInteger(pid) || pid <= 0)
+    throw new Error("Invalid database lock; export cancelled.");
   try {
     process.kill(pid, 0);
-  } catch {
-    alive = false;
-  }
-  if (alive)
     throw new Error(
       "Stop the application before exporting the local database.",
     );
-} catch (e) {
-  if (e.code !== "ENOENT") throw e;
-}
-const pg = new PGlite(dir);
-await pg.waitReady;
-const tables = [
-  "accounts",
-  "profiles",
-  "admin_members",
-  "sections",
-  "people",
-  "lessons",
-  "app_settings",
-  "game_sessions",
-  "question_attempts",
-  "xp_ledger",
-  "lesson_completions",
-  "audit_log",
-  "uploads",
-  "schema_migrations",
-];
-let sql =
-  "BEGIN;\nCREATE TABLE IF NOT EXISTS schema_migrations(version integer primary key,applied_at timestamptz not null default now());\n";
-const quote = (value) =>
-  value === null
-    ? "NULL"
-    : typeof value === "boolean"
-      ? String(value)
-      : typeof value === "number" || typeof value === "bigint"
-        ? String(value)
-        : "'" + String(value).replaceAll("'", "''") + "'";
-for (const table of tables) {
-  const { rows } = await pg.query(
-    `select row_to_json(t)::text as record from "${table}" t`,
-  );
-  for (const row of rows) {
-    const record = JSON.parse(row.record);
-    const keys = Object.keys(record);
-    const jsonColumns = new Set([
-      "progress",
-      "questions",
-      "public_questions",
-      "settings",
-      "answers",
-      "attempts",
-      "result",
-      "value",
-      "payload",
-    ]);
-    const values = keys.map((key) => {
-      const value = record[key];
-      if (value === null) return "NULL";
-      if (["person_ids", "types"].includes(key))
-        return (
-          "ARRAY[" +
-          value.map(quote).join(",") +
-          "]::" +
-          (key === "person_ids" ? "uuid[]" : "text[]")
-        );
-      return quote(jsonColumns.has(key) ? JSON.stringify(value) : value);
-    });
-    sql += `INSERT INTO "${table}" (${keys.map((k) => '"' + k + '"').join(",")}) ${["xp_ledger", "audit_log"].includes(table) ? "OVERRIDING SYSTEM VALUE " : ""}VALUES (${values.join(",")}) ON CONFLICT DO NOTHING;\n`;
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error;
   }
+  await unlink(lock);
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
 }
-sql += `SELECT setval(pg_get_serial_sequence('xp_ledger','id'),greatest(coalesce((select max(id) from xp_ledger),0),1),true);\nSELECT setval(pg_get_serial_sequence('audit_log','id'),greatest(coalesce((select max(id) from audit_log),0),1),true);\nCOMMIT;\n`;
-await mkdir(".backups", { recursive: true });
-const target = path.resolve(".backups/local-export.sql");
-await writeFile(target, sql);
-await pg.close();
-console.log(
-  "Export saved to .backups/local-export.sql. Keep it private: it contains user data.",
-);
+const handle = await open(lock, "wx");
+await handle.writeFile(String(process.pid));
+await handle.close();
+let pg;
+try {
+  pg = new PGlite(dir);
+  await pg.waitReady;
+  const result = await createLocalExport(
+    pg,
+    path.resolve("database/migrations"),
+  );
+  const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
+  const target = path.resolve(".backups", `transfer-${stamp}`);
+  await mkdir(target, { recursive: true });
+  await writeFile(path.join(target, "local-export.sql"), result.sql, {
+    flag: "wx",
+  });
+  await writeFile(path.join(target, "verify-export.sql"), result.verification, {
+    flag: "wx",
+  });
+  await writeFile(
+    path.join(target, "manifest.json"),
+    JSON.stringify(result.manifest, null, 2),
+    { flag: "wx" },
+  );
+  console.log(`Export saved to ${target}`);
+  console.log(
+    `People: ${result.manifest.tables.people.count}; photos: ${result.manifest.tables.uploads.count}; accounts: ${result.manifest.tables.accounts.count}.`,
+  );
+  console.log(
+    `External photo URLs: ${result.manifest.external_photos.length}. Their image files are not included; upload them through the admin panel before the final export.`,
+  );
+  console.log(
+    "Keep this folder private: it contains account hashes and personal data. Restore the SQL into an EMPTY database; it includes the schema and verifies all exported rows.",
+  );
+} finally {
+  if (pg) await pg.close();
+  await unlink(lock);
+}

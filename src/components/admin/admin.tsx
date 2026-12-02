@@ -325,7 +325,7 @@ export function Admin({ tab }: { tab: string }) {
                 data.lessons.filter((l) => l.published).length,
                 "уроков",
               ],
-              [ShieldCheck, data.profiles.length, "участников (до 100)"],
+              [ShieldCheck, data.profiles.length, "участников (до 300)"],
             ].map(([Icon, value, label]) => {
               const I = Icon as typeof Users;
               return (
