@@ -1,4 +1,5 @@
 import "server-only";
+import { TECHNICAL_ERROR } from "@/lib/errors";
 import { databaseClient } from "@/lib/db/client";
 import { defaultSettings } from "@/lib/config";
 import type { Content } from "@/types";
@@ -29,8 +30,6 @@ export async function getContent(): Promise<Content> {
     settings: { ...defaultSettings, ...settings.data?.value },
     demo: publicPeople.some((p) => p.demo),
     connected: !error,
-    ...(error
-      ? { error: "База данных недоступна. Проверьте настройки сервера." }
-      : {}),
+    ...(error ? { error: TECHNICAL_ERROR } : {}),
   };
 }

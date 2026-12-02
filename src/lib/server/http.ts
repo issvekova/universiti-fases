@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { currentAccount } from "@/lib/auth/session";
 import { databaseClient } from "@/lib/db/client";
-export class HttpError extends Error {
+import { PublicError, TECHNICAL_ERROR } from "@/lib/errors";
+export class HttpError extends PublicError {
   constructor(
     message: string,
     public status = 400,
@@ -30,7 +31,7 @@ export function checkOrigin(request: Request) {
     (origin && origin !== expected && !local) ||
     request.headers.get("sec-fetch-site") === "cross-site"
   )
-    throw new HttpError("Недопустимый источник запроса", 403);
+    throw new HttpError(TECHNICAL_ERROR, 403);
 }
 export async function limit(user: string, action: string, count = 60) {
   const { data, error } = await databaseClient().rpc("consume_rate_limit", {
@@ -45,15 +46,17 @@ export async function limit(user: string, action: string, count = 60) {
 export function failure(error: unknown) {
   if (error instanceof HttpError)
     return NextResponse.json(
-      { error: error.message },
+      {
+        error: error.status < 500 ? error.message : TECHNICAL_ERROR,
+        userFacing: error.status < 500,
+      },
       { status: error.status },
     );
   if (error instanceof ZodError)
     return NextResponse.json(
       {
-        error: error.issues
-          .map((i) => `${i.path.join(".")}: ${i.message}`)
-          .join("; "),
+        error: "Проверьте заполненные поля и формат данных.",
+        userFacing: true,
       },
       { status: 400 },
     );
@@ -61,7 +64,7 @@ export function failure(error: unknown) {
     error instanceof Error ? error.message : "Server operation failed",
   );
   return NextResponse.json(
-    { error: "Не удалось выполнить операцию. Попробуйте ещё раз." },
+    { error: TECHNICAL_ERROR, userFacing: false },
     { status: 500 },
   );
 }

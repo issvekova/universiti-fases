@@ -1,4 +1,5 @@
 import { randomId } from "@/lib/random-id";
+import { PublicError } from "@/lib/errors";
 import type {
   Person,
   Question,
@@ -169,7 +170,7 @@ export function generateLessonQuestions(
   }
   if (uncovered.size) {
     const names = people.filter((p) => uncovered.has(p.id)).map(fullName);
-    throw new Error(
+    throw new PublicError(
       `Не удалось составить задания для всех людей урока: ${names.join(", ")}. Проверьте фотографии, имена, должности и доступные форматы заданий.`,
     );
   }

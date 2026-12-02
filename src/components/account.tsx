@@ -1,4 +1,6 @@
 "use client";
+import { apiError, errorMessage, TECHNICAL_ERROR } from "@/lib/errors";
+import { ErrorText } from "@/components/error-text";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -85,26 +87,30 @@ export function Profile() {
         body: JSON.stringify({ nickname: name }),
       });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.error);
+      if (!r.ok) throw apiError(d, r.status);
       await refresh();
       setNotice("Профиль сохранён");
     } catch (e) {
-      setNotice((e as Error).message);
+      setNotice(errorMessage(e));
     } finally {
       setBusy(false);
     }
   };
   const logout = async () => {
-    const response = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "logout" }),
-    });
-    if (!response.ok) {
-      setNotice("Не удалось выйти. Попробуйте ещё раз.");
-      return;
+    try {
+      const response = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "logout" }),
+      });
+      if (!response.ok) {
+        setNotice(TECHNICAL_ERROR);
+        return;
+      }
+      window.location.reload();
+    } catch (error) {
+      setNotice(errorMessage(error));
     }
-    window.location.reload();
   };
   const deleteAccount = async () => {
     setBusy(true);
@@ -117,7 +123,7 @@ export function Profile() {
       if (!r.ok) throw new Error("Не удалось удалить аккаунт");
       await logout();
     } catch (e) {
-      setNotice((e as Error).message);
+      setNotice(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -313,7 +319,7 @@ export function Leaderboard() {
     fetch(`/api/leaderboard?page=${page}`)
       .then(async (r) => {
         const d = await r.json();
-        if (!r.ok) throw new Error(d.error);
+        if (!r.ok) throw apiError(d, r.status);
         if (alive) {
           setEntries(d.entries);
           setMine(d.mine);
@@ -323,7 +329,7 @@ export function Leaderboard() {
       })
       .catch((e) => {
         if (alive) {
-          setError(e.message);
+          setError(errorMessage(e));
           setLoading(false);
         }
       });
@@ -343,7 +349,9 @@ export function Leaderboard() {
       </div>
 
       {error ? (
-        <Empty title="Рейтинг недоступен">{error}</Empty>
+        <Empty title="Рейтинг недоступен">
+          <ErrorText message={error} />
+        </Empty>
       ) : loading ? (
         <p>Загружаем рейтинг…</p>
       ) : !entries.length ? (

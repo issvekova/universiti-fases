@@ -1,4 +1,11 @@
 "use client";
+import {
+  apiError,
+  errorMessage,
+  PublicError,
+  TECHNICAL_ERROR,
+} from "@/lib/errors";
+import { ErrorText } from "@/components/error-text";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { X, Check, RotateCcw, BookOpen } from "lucide-react";
@@ -38,7 +45,7 @@ async function api(path: string, body?: unknown) {
       : undefined,
   );
   const d = await r.json();
-  if (!r.ok) throw new Error(d.error || "Не удалось выполнить запрос");
+  if (!r.ok) throw apiError(d, r.status);
   return d;
 }
 export function Game({
@@ -77,7 +84,7 @@ export function Game({
       try {
         localStorage.setItem(key, JSON.stringify(state));
       } catch {
-        setNotice("Не удалось сохранить незавершённую тренировку.");
+        setNotice(TECHNICAL_ERROR);
       }
     },
     [key, setNotice],
@@ -141,7 +148,7 @@ export function Game({
               ? content.lessons.find((l) => l.id === config.lesson_id)
               : undefined;
           if (config.mode === "lesson" && !lesson)
-            throw new Error("Урок не найден");
+            throw new PublicError("Урок не найден");
           const currentScope = lesson
             ? lessonScope(content.people, lesson, content.lessons)
             : undefined;
@@ -195,7 +202,7 @@ export function Game({
             questions = questions.filter((q) => q.key in progress.mistakes);
           if (!lesson) questions = questions.slice(0, config.count);
           if (!questions.length)
-            throw new Error(
+            throw new PublicError(
               "Для выбранного режима пока недостаточно подходящих данных. Выберите другой раздел или формат.",
             );
           const s: GameSession = {
@@ -219,7 +226,7 @@ export function Game({
           setSession(s);
         }
       } catch (e) {
-        setError((e as Error).message);
+        setError(errorMessage(e));
       }
     }
     void start();
@@ -277,7 +284,7 @@ export function Game({
         await advance(response);
       }
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     } finally {
       locked.current = false;
       setBusy(false);
@@ -374,7 +381,9 @@ export function Game({
   if (!session)
     return error ? (
       <Empty title="Не удалось начать тренировку">
-        <p>{error}</p>
+        <p>
+          <ErrorText message={error} />
+        </p>
         <Link className="button primary" href="/practice">
           Выбрать другой режим
         </Link>
@@ -424,7 +433,7 @@ export function Game({
       </div>
       {error && (
         <div role="alert" className="notice error">
-          {error}
+          <ErrorText message={error} />
         </div>
       )}
       <div className="card game-card">
@@ -558,7 +567,7 @@ export function Game({
               disabled={busy}
               className="button primary"
               onClick={() =>
-                void advance().catch((e) => setError((e as Error).message))
+                void advance().catch((e) => setError(errorMessage(e)))
               }
             >
               Продолжить

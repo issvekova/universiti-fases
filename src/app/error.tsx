@@ -1,10 +1,14 @@
 "use client";
-export default function ErrorPage({ reset }: { reset: () => void }) {
+import { ErrorText } from "@/components/error-text";
+import { TECHNICAL_ERROR } from "@/lib/errors";
+export default function ErrorPage({ retry }: { retry: () => void }) {
   return (
     <div className="error-page">
       <h1>Что-то пошло не так</h1>
-      <p>Попробуйте загрузить страницу ещё раз.</p>
-      <button className="button primary" onClick={reset}>
+      <p>
+        <ErrorText message={TECHNICAL_ERROR} />
+      </p>
+      <button className="button primary" onClick={retry}>
         Повторить
       </button>
     </div>

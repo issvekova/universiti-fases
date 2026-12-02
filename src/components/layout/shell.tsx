@@ -1,4 +1,5 @@
 "use client";
+import { ErrorText } from "@/components/error-text";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -120,7 +121,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <main id="main">
           {content.error && (
             <div role="alert" className="notice error">
-              {content.error}
+              <ErrorText message={content.error} />
             </div>
           )}
           {children}

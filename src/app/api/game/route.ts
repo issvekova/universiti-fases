@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PublicError } from "@/lib/errors";
 import {
   authenticated,
   checkOrigin,
@@ -68,7 +69,8 @@ export async function POST(request: Request) {
           Object.keys(progress.mistakes),
         );
       } catch (error) {
-        throw new HttpError((error as Error).message);
+        if (error instanceof PublicError) throw new HttpError(error.message);
+        throw error;
       }
     } else {
       questions =

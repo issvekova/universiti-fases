@@ -1,4 +1,6 @@
 "use client";
+import { TECHNICAL_ERROR } from "@/lib/errors";
+import { ErrorText } from "@/components/error-text";
 import {
   createContext,
   useContext,
@@ -45,7 +47,7 @@ export function Provider({
         setAdmin(false);
       }
     } catch {
-      setNotice("Не удалось обновить профиль. Попробуйте ещё раз.");
+      setNotice(TECHNICAL_ERROR);
     }
   }, []);
   useEffect(() => {
@@ -73,7 +75,7 @@ export function Provider({
       try {
         localStorage.setItem("faces-progress-v1", JSON.stringify(p));
       } catch {
-        setNotice("Браузер не разрешил сохранить прогресс.");
+        setNotice(TECHNICAL_ERROR);
       }
   };
   useEffect(() => {
@@ -98,7 +100,7 @@ export function Provider({
       {children}
       {notice && (
         <div role="status" className="toast">
-          {notice}
+          <ErrorText message={notice} />
         </div>
       )}
     </Context.Provider>

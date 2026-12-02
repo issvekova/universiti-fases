@@ -1,4 +1,11 @@
 "use client";
+import {
+  apiError,
+  errorMessage,
+  PublicError,
+  TECHNICAL_ERROR,
+} from "@/lib/errors";
+import { ErrorText } from "@/components/error-text";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,7 +60,7 @@ export function Admin({ tab }: { tab: string }) {
   const load = async () => {
     const r = await fetch("/api/admin");
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error);
+    if (!r.ok) throw apiError(d, r.status);
     setData(d);
   };
   useEffect(() => {
@@ -62,11 +69,11 @@ export function Admin({ tab }: { tab: string }) {
     fetch("/api/admin")
       .then(async (r) => {
         const d = await r.json();
-        if (!r.ok) throw new Error(d.error);
+        if (!r.ok) throw apiError(d, r.status);
         if (alive) setData(d);
       })
       .catch((e) => {
-        if (alive) setError(e.message);
+        if (alive) setError(errorMessage(e));
       });
     return () => {
       alive = false;
@@ -74,7 +81,7 @@ export function Admin({ tab }: { tab: string }) {
   }, [admin]);
   const save = async (kind: string, value: Row | Row[]) => {
     if (!content.connected) {
-      setNotice("База недоступна. Проверьте подключение сервера.");
+      setNotice(TECHNICAL_ERROR);
       return;
     }
     setBusy(true);
@@ -86,7 +93,7 @@ export function Admin({ tab }: { tab: string }) {
         body: JSON.stringify({ entity: kind, data: value }),
       });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.error);
+      if (!r.ok) throw apiError(d, r.status);
       setEdit(null);
       if (kind === "import") setImports([]);
       await load();
@@ -97,7 +104,7 @@ export function Admin({ tab }: { tab: string }) {
           : "Изменения сохранены",
       );
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -151,7 +158,7 @@ export function Admin({ tab }: { tab: string }) {
   };
   const upload = async (file: File, set: (url: string) => void) => {
     if (!content.connected) {
-      setNotice("База недоступна. Попробуйте загрузить фотографию позже.");
+      setNotice(TECHNICAL_ERROR);
       return;
     }
     setBusy(true);
@@ -160,10 +167,10 @@ export function Admin({ tab }: { tab: string }) {
       form.append("file", file);
       const r = await fetch("/api/admin", { method: "POST", body: form });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.error);
+      if (!r.ok) throw apiError(d, r.status);
       set(d.url);
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -173,7 +180,7 @@ export function Admin({ tab }: { tab: string }) {
     setImportError("");
     try {
       if (file.size > 2 * 1024 * 1024)
-        throw new Error("Файл должен быть меньше 2 МБ");
+        throw new PublicError("Файл должен быть меньше 2 МБ");
       const text = await file.text();
       let rows: unknown;
       if (file.name.endsWith(".json")) rows = JSON.parse(text);
@@ -182,11 +189,14 @@ export function Admin({ tab }: { tab: string }) {
           header: true,
           skipEmptyLines: true,
         });
-        if (parsed.errors.length) throw new Error(parsed.errors[0].message);
+        if (parsed.errors.length)
+          throw new PublicError(
+            "Не удалось прочитать CSV. Проверьте формат файла по шаблону импорта.",
+          );
         rows = parsed.data;
       }
       if (!Array.isArray(rows) || !rows.length || rows.length > 500)
-        throw new Error("Нужно от 1 до 500 записей");
+        throw new PublicError("Нужно от 1 до 500 записей");
       const parsed = rows.map((r, i) => {
         const row = { ...r };
         for (const key of ["published", "archived", "demo"])
@@ -195,8 +205,8 @@ export function Admin({ tab }: { tab: string }) {
           if (typeof row[key] === "string") row[key] = Number(row[key]);
         const result = personSchema.omit({ id: true }).safeParse(row);
         if (!result.success)
-          throw new Error(
-            `Строка ${i + 1}: ${result.error.issues.map((x) => x.path.join(".") + " " + x.message).join("; ")}`,
+          throw new PublicError(
+            `Строка ${i + 1}: проверьте обязательные поля и формат данных по шаблону импорта.`,
           );
         return result.data;
       });
@@ -205,12 +215,12 @@ export function Admin({ tab }: { tab: string }) {
       );
       for (const p of parsed) {
         const key = `${fullName(p)}|${p.role}`.toLowerCase();
-        if (keys.has(key)) throw new Error(`Дубликат: ${fullName(p)}`);
+        if (keys.has(key)) throw new PublicError(`Дубликат: ${fullName(p)}`);
         keys.add(key);
       }
       setImports(parsed);
     } catch (e) {
-      setImportError((e as Error).message);
+      setImportError(errorMessage(e));
     }
   };
   if (!ready || !admin)
@@ -311,7 +321,7 @@ export function Admin({ tab }: { tab: string }) {
       </nav>
       {error && (
         <div role="alert" className="notice error">
-          {error}
+          <ErrorText message={error} />
         </div>
       )}
       {tab === "overview" && (
@@ -529,7 +539,11 @@ export function Admin({ tab }: { tab: string }) {
               }}
             />
           </label>
-          {importError && <div className="notice error">{importError}</div>}
+          {importError && (
+            <div className="notice error">
+              <ErrorText message={importError} />
+            </div>
+          )}
           {imports.length > 0 && (
             <>
               <h3>Готово к добавлению: {imports.length}</h3>
@@ -720,7 +734,11 @@ export function Admin({ tab }: { tab: string }) {
               void save(entity, edit);
             }}
           >
-            {error && <div className="notice error">{error}</div>}
+            {error && (
+              <div className="notice error">
+                <ErrorText message={error} />
+              </div>
+            )}
             {entity === "people" && !edit.id && (
               <p className="notice">
                 Заполните имя и должность, выберите раздел и загрузите

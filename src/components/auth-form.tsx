@@ -1,4 +1,6 @@
 "use client";
+import { apiError, errorMessage } from "@/lib/errors";
+import { ErrorText } from "@/components/error-text";
 import { useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/components/provider";
@@ -28,10 +30,10 @@ export function Login() {
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
+      if (!response.ok) throw apiError(data, response.status);
       window.location.assign(new URL("/profile", window.location.origin).href);
     } catch (error) {
-      setMessage((error as Error).message);
+      setMessage(errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -141,7 +143,7 @@ export function Login() {
       )}
       {message && (
         <div role="alert" className="notice error" style={{ marginTop: 20 }}>
-          {message}
+          <ErrorText message={message} />
         </div>
       )}
       <p style={{ fontSize: 13, marginTop: 25 }}>
@@ -175,12 +177,12 @@ export function PasswordForm() {
             }),
           });
           const data = await response.json();
-          if (!response.ok) throw new Error(data.error);
+          if (!response.ok) throw apiError(data, response.status);
           setCurrent("");
           setNext("");
           setMessage("Пароль изменён. Сессии на других устройствах завершены.");
         } catch (error) {
-          setMessage((error as Error).message);
+          setMessage(errorMessage(error));
         } finally {
           setBusy(false);
         }
@@ -212,7 +214,11 @@ export function PasswordForm() {
       <button className="button secondary" disabled={busy}>
         Обновить пароль
       </button>
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p role="status">
+          <ErrorText message={message} />
+        </p>
+      )}
     </form>
   );
 }
