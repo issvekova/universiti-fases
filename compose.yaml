@@ -26,24 +26,7 @@ services:
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?Set ADMIN_PASSWORD_HASH in .env}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
       TRUST_PROXY: "true"
-    expose:
-      - "3000"
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    depends_on:
-      - app
-    environment:
-      DOMAIN: ${DOMAIN}
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+      - "3001:3000"
 volumes:
   postgres_data:
-  caddy_data:
-  caddy_config:
