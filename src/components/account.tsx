@@ -316,7 +316,7 @@ export function Leaderboard() {
   const [error, setError] = useState("");
   useEffect(() => {
     let alive = true;
-    fetch(`/api/leaderboard?page=${page}`)
+    fetch(`/api/leaderboard?page=${page}`, { cache: "no-store" })
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw apiError(d, r.status);
@@ -344,7 +344,8 @@ export function Leaderboard() {
         <h1>Рейтинг активистов</h1>
         <p>
           Места распределяются по XP за обучение и экзамены. Рядом — средняя
-          точность последних пяти завершённых экзаменов
+          точность последних пяти завершённых экзаменов. В рейтинге участвуют
+          все незаблокированные аккаунты, кроме администратора.
         </p>
       </div>
 

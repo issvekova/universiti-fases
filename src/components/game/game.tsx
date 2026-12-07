@@ -105,10 +105,10 @@ export function Game({
       );
       saveProgress(p);
       state.settled = true;
-      state.session.complete = true;
-      state.session.result = gameResult(state.questions, state.correct);
+      const completed = gameResult(state.questions, state.correct);
+      state.session = { ...state.session, complete: true, result: completed };
       persist(state);
-      setResult(state.session.result);
+      setResult(completed);
       if (newAwards.length)
         setNotice("Новое достижение! Загляните в свою коллекцию наград.");
     },
@@ -164,7 +164,7 @@ export function Game({
                 state.lessonScope === currentScope
               ) {
                 local.current = state;
-                setSession(state.session);
+                setSession({ ...state.session });
                 if (state.session.index >= state.questions.length)
                   queueMicrotask(() => finishLocal(state));
                 return;
@@ -223,7 +223,7 @@ export function Game({
           };
           local.current = state;
           localStorage.setItem(key, JSON.stringify(state));
-          setSession(s);
+          setSession({ ...s });
         }
       } catch (e) {
         setError(errorMessage(e));
@@ -233,7 +233,7 @@ export function Game({
   }, [ready, profile, config, content, key, progress.mistakes, finishLocal]);
 
   const submit = async (skip = false) => {
-    if (!session || locked.current || (!selected && !skip)) return;
+    if (!session || locked.current || (feedback && !skip) || (!selected && !skip)) return;
     locked.current = true;
     setBusy(true);
     setError("");
@@ -275,8 +275,13 @@ export function Game({
           finished: next === state.questions.length,
           retry,
         };
-        state.session.answers[index] = response;
-        if (!retry) state.session.index = next;
+        // The persisted guest cursor may advance before feedback is dismissed.
+        // Never mutate the session object currently rendered by React.
+        state.session = {
+          ...state.session,
+          answers: { ...state.session.answers, [index]: response },
+          index: retry ? index : next,
+        };
         persist(state);
       }
       setFeedback(response);
@@ -302,11 +307,25 @@ export function Game({
       } else finishLocal(local.current!);
       return;
     }
-    setSession({ ...session, index: response.next });
+    setSession((current) => current ? { ...current, index: response.next } : current);
     setSelected("");
     setPairs({});
     setLeft("");
     setFeedback(null);
+  };
+  const continueGame = async () => {
+    if (locked.current || !feedback) return;
+    locked.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await advance();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
   };
   const restart = () => {
     localStorage.removeItem(key);
@@ -461,7 +480,7 @@ export function Game({
               {q.left?.map((o, i) => (
                 <button
                   key={o.id}
-                  disabled={Boolean(feedback)}
+                  disabled={busy || Boolean(feedback)}
                   className={`option match-photo ${left === o.id ? "selected" : ""} ${pairs[o.id] ? "paired" : ""}`}
                   onClick={() => setLeft(o.id)}
                 >
@@ -477,7 +496,7 @@ export function Game({
               {q.options.map((o) => (
                 <button
                   key={o.id}
-                  disabled={Boolean(feedback)}
+                  disabled={busy || Boolean(feedback)}
                   className={`option ${Object.values(pairs).includes(o.id) ? "paired" : ""}`}
                   onClick={() => selectPair(o.id)}
                 >
@@ -500,7 +519,7 @@ export function Game({
           <div className="options">
             {q.options.map((o, i) => (
               <button
-                disabled={Boolean(feedback)}
+                disabled={busy || Boolean(feedback)}
                 key={o.id}
                 onClick={() => setSelected(o.id)}
                 className={`option ${o.person ? "photo" : ""} ${selected === o.id ? "selected" : ""}`}
@@ -546,10 +565,12 @@ export function Game({
             <div className="button-row">
               <button
                 className="button secondary"
+                disabled={busy}
                 onClick={() => {
                   setFeedback(null);
                   setSelected("");
                   setPairs({});
+                  setLeft("");
                 }}
               >
                 Попробовать ещё
@@ -566,9 +587,7 @@ export function Game({
             <button
               disabled={busy}
               className="button primary"
-              onClick={() =>
-                void advance().catch((e) => setError(errorMessage(e)))
-              }
+              onClick={() => void continueGame()}
             >
               Продолжить
             </button>

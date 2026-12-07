@@ -49,8 +49,6 @@ export function Mascot({
         stroke="#87b7f1"
         strokeWidth="3"
       />
-      <path d="M104 160h23v26h-23z" fill="#337de2" />
-      <path d="M110 168h11m-5-5v15" stroke="white" strokeWidth="3" />
       <rect x="28" y="66" width="22" height="54" rx="11" fill="#296bd0" />
       <rect x="181" y="66" width="22" height="54" rx="11" fill="#296bd0" />
       <rect

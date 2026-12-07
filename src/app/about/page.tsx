@@ -49,6 +49,13 @@ export default function Page() {
         цель проекта — запоминать людей и увереннее чувствовать себя в
         университете.
       </p>
+      <p className="muted">
+        <strong>Примечание:</strong> по техническим вопросам и проблемам с сайтом
+        обращайтесь в Telegram: {" "}
+        <a href="https://t.me/issvekova" target="_blank" rel="noopener noreferrer">
+          @issvekova
+        </a>.
+      </p>
       <Link className="button primary" href="/learn">
         Начать обучение
       </Link>

@@ -30,7 +30,13 @@ export function Login() {
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw apiError(data, response.status);
+      if (!response.ok) {
+        if (mode === "login" && response.status === 401) {
+          setMessage("Неправильный логин или пароль.");
+          return;
+        }
+        throw apiError(data, response.status);
+      }
       window.location.assign(new URL("/profile", window.location.origin).href);
     } catch (error) {
       setMessage(errorMessage(error));

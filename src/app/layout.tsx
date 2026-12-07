@@ -4,6 +4,13 @@ import { getContent } from "@/lib/data/content";
 import { Provider } from "@/components/provider";
 import { Shell } from "@/components/layout/shell";
 export const metadata: Metadata = {
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/site-icon.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: "/site-icon.png",
+  },
   title: {
     default: "Университет в лицах — узнавай своих",
     template: "%s · Университет в лицах",

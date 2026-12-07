@@ -1204,11 +1204,17 @@ footer {
   flex-shrink: 0;
 }
 .option.photo {
-  display: block;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
   padding: 10px;
 }
 .option.photo .portrait {
+  width: min(100%, 188px);
   max-height: 220px;
+  flex: 0 1 auto;
+  margin-inline: auto;
 }
 .feedback {
   padding: 23px;
