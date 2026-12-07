@@ -5,6 +5,7 @@ import { readFile, mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import { demoPeople, demoSections, demoLessons } from "@/lib/data/demo";
 import { defaultSettings } from "@/lib/config";
+import { syncOwnerPassword } from "@/lib/auth/owner";
 export interface Database {
   query<T extends object = Record<string, unknown>>(
     text: string,
@@ -168,24 +169,7 @@ async function connect(): Promise<Database> {
           ]);
         }
       }
-      if (process.env.ADMIN_PASSWORD_HASH) {
-        if (
-          !/^scrypt:[a-f0-9]{32}:[a-f0-9]{64}$/.test(
-            process.env.ADMIN_PASSWORD_HASH,
-          )
-        )
-          throw new Error("Invalid ADMIN_PASSWORD_HASH format");
-        await tx.query(
-          "insert into accounts(login,password_hash) values('admin',$1) on conflict(login) do nothing",
-          [process.env.ADMIN_PASSWORD_HASH],
-        );
-        await tx.query(
-          "insert into admin_members(user_id) select id from accounts where login='admin' on conflict do nothing",
-        );
-        await tx.query(
-          "update profiles set nickname='Администратор' where id=(select id from accounts where login='admin') and nickname='Новый участник'",
-        );
-      }
+      await syncOwnerPassword(tx);
     });
   } catch (error) {
     await cleanup();

@@ -36,9 +36,10 @@ export function Provider({
   const [notice, setNotice] = useState("");
   const refresh = useCallback(async () => {
     try {
-      const r = await fetch("/api/profile");
+      const r = await fetch("/api/profile", { cache: "no-store" });
+      if (!r.ok) throw new Error("Profile request failed");
       const d = await r.json();
-      if (r.ok && d.profile) {
+      if (d.profile) {
         setProfile(d.profile);
         setProgress(d.profile.progress);
         setAdmin(d.admin);
@@ -61,7 +62,7 @@ export function Provider({
       } catch {
         /* Storage may be unavailable. */
       }
-      if (content.connected) await refresh();
+      await refresh();
       if (alive) setReady(true);
     };
     void initialize();
