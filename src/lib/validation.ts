@@ -22,6 +22,7 @@ export const personSchema = z.object({
   first_name: cleanText.pipe(z.string().min(1).max(80)),
   last_name: cleanText.pipe(z.string().min(1).max(80)),
   patronymic: cleanText.pipe(z.string().max(80)).default(""),
+  gender: z.enum(["auto", "male", "female"]).default("auto"),
   role: cleanText.pipe(z.string().min(1).max(250)),
   department: cleanText.pipe(z.string().max(250)).default(""),
   section_id: z.uuid(),

@@ -1,5 +1,6 @@
 import { randomId } from "@/lib/random-id";
 import { PublicError } from "@/lib/errors";
+import { personGender } from "./gender";
 import type {
   Person,
   Question,
@@ -22,13 +23,59 @@ export function shuffle<T>(items: T[], rng = Math.random): T[] {
   }
   return a;
 }
+// Spread subjects across the session, including everyone in matching groups.
+// Mistake priority never forces the same person to appear several times in a row.
+export function spreadQuestions(
+  questions: Question[],
+  count = questions.length,
+  priority: string[] = [],
+  quotas?: Map<QuestionType, number>,
+): Question[] {
+  const remaining = shuffle(questions);
+  const result: Question[] = [];
+  const appearances = new Map<string, number>();
+  const preferred = new Set(priority);
+  const limits = quotas ? new Map(quotas) : undefined;
+  while (remaining.length && result.length < count) {
+    const previous = new Set(result.at(-1)?.person_ids || []);
+    let best = -1;
+    let bestScore: number[] = [];
+    for (let i = 0; i < remaining.length; i++) {
+      const q = remaining[i];
+      if (limits && !limits.get(q.type)) continue;
+      const score = [
+        q.person_ids.filter((id) => previous.has(id)).length,
+        Math.max(...q.person_ids.map((id) => appearances.get(id) || 0)),
+        Number(!preferred.has(q.key)),
+        q.person_ids.reduce((n, id) => n + (appearances.get(id) || 0), 0),
+      ];
+      const different = score.findIndex((value, j) => value !== bestScore[j]);
+      if (
+        best < 0 ||
+        (different >= 0 && score[different] < bestScore[different])
+      ) {
+        best = i;
+        bestScore = score;
+      }
+    }
+    if (best < 0) break;
+    const [q] = remaining.splice(best, 1);
+    result.push(q);
+    q.person_ids.forEach((id) =>
+      appearances.set(id, (appearances.get(id) || 0) + 1),
+    );
+    if (limits) limits.set(q.type, limits.get(q.type)! - 1);
+  }
+  return result;
+}
 export function generateQuestions(
   input: Person[],
   types: QuestionType[],
   count: number,
   priority: string[] = [],
+  alternatives: Person[] = input,
 ): Question[] {
-  const people = input.filter(
+  const people = alternatives.filter(
     (p) => p.published && !p.archived && p.first_name && p.last_name && p.role,
   );
   const uniqueRoles = people.filter(
@@ -38,12 +85,18 @@ export function generateQuestions(
     (p) => people.filter((x) => fullName(x) === fullName(p)).length === 1,
   );
   const questions: Question[] = [];
-  for (const p of shuffle(people))
+  for (const p of shuffle(
+    input.filter((p) => people.some((x) => x.id === p.id)),
+  ))
     for (const type of types) {
+      const gender = personGender(p);
+      if (!gender) continue;
       const nameMode =
         type === "name" || type === "photo-name" || type === "matching";
-      const candidatesWithLabels = nameMode ? uniqueNames : uniqueRoles;
-      const pool =
+      const candidatesWithLabels = (
+        nameMode ? uniqueNames : uniqueRoles
+      ).filter((x) => personGender(x) === gender);
+      const available =
         type === "role"
           ? candidatesWithLabels
           : candidatesWithLabels.filter(
@@ -52,6 +105,10 @@ export function generateQuestions(
                 people.filter((other) => other.photo_url === x.photo_url)
                   .length === 1,
             );
+      const members = available.filter((x) =>
+        input.some((subject) => subject.id === x.id),
+      );
+      const pool = members.length >= 2 ? members : available;
       if (!pool.some((x) => x.id === p.id) || pool.length < 2) continue;
       const candidates = shuffle([
         p,
@@ -83,8 +140,14 @@ export function generateQuestions(
       if (type === "matching") {
         const group = [
           p,
-          ...candidates.filter((x) => x.id !== p.id).slice(0, 2),
+          ...candidates
+            .filter(
+              (x) =>
+                x.id !== p.id && input.some((subject) => subject.id === x.id),
+            )
+            .slice(0, 2),
         ];
+        if (group.length < 2) continue;
         q = {
           ...q,
           prompt: "Сопоставьте портреты и имена",
@@ -140,12 +203,7 @@ export function generateQuestions(
       q.left = q.left?.map((o) => ({ ...o, id: leftTokens.get(o.id)! }));
       questions.push(q);
     }
-  return shuffle(questions)
-    .sort(
-      (a, b) =>
-        Number(priority.includes(b.key)) - Number(priority.includes(a.key)),
-    )
-    .slice(0, count);
+  return spreadQuestions(questions, count, priority);
 }
 // Cover every lesson member as a question subject, not merely a distractor.
 // The configured count is a target: coverage can require a longer lesson.
@@ -154,8 +212,16 @@ export function generateLessonQuestions(
   types: QuestionType[],
   count: number,
   priority: string[] = [],
+  alternatives: Person[] = people,
 ): Question[] {
-  const pool = generateQuestions(people, types, Infinity, priority);
+  const sections = new Set(people.map((p) => p.section_id));
+  const pool = generateQuestions(
+    people,
+    types,
+    Infinity,
+    priority,
+    alternatives.filter((p) => sections.has(p.section_id)),
+  );
   const uncovered = new Set(
     people.filter((p) => p.published && !p.archived).map((p) => p.id),
   );
@@ -171,7 +237,7 @@ export function generateLessonQuestions(
   if (uncovered.size) {
     const names = people.filter((p) => uncovered.has(p.id)).map(fullName);
     throw new PublicError(
-      `Не удалось составить задания для всех людей урока: ${names.join(", ")}. Проверьте фотографии, имена, должности и доступные форматы заданий.`,
+      `Не удалось составить задания для всех людей урока: ${names.join(", ")}. Проверьте пол, фотографии, имена, должности и доступные форматы заданий. Для вариантов ответа нужны хотя бы два человека одного пола в разделе.`,
     );
   }
   for (const q of pool) {
@@ -181,7 +247,7 @@ export function generateLessonQuestions(
       selectedKeys.add(q.key);
     }
   }
-  return shuffle(selected);
+  return spreadQuestions(selected, selected.length, priority);
 }
 // Stable format quotas make exams comparable; shuffle people and question order.
 export function generateExamQuestions(
@@ -194,15 +260,19 @@ export function generateExamQuestions(
   );
   const pool = generateQuestions(people, types, 500);
   const buckets = types.map((t) => pool.filter((q) => q.type === t));
-  const selected: Question[] = [];
-  while (selected.length < count && buckets.some((b) => b.length)) {
+  const quotas = new Map<QuestionType, number>();
+  let total = 0;
+  while (total < count && buckets.some((b) => b.length)) {
     for (const bucket of buckets) {
       const q = bucket.pop();
-      if (q) selected.push(q);
-      if (selected.length === count) break;
+      if (q) {
+        quotas.set(q.type, (quotas.get(q.type) || 0) + 1);
+        total++;
+      }
+      if (total === count) break;
     }
   }
-  return shuffle(selected);
+  return spreadQuestions(pool, count, [], quotas);
 }
 export function publicQuestion(q: Question): PublicQuestion {
   const {

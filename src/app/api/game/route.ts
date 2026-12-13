@@ -14,9 +14,14 @@ import {
   generateLessonQuestions,
   generateExamQuestions,
   publicQuestion,
+  spreadQuestions,
 } from "@/lib/game/engine";
 import type { Question, Progress } from "@/types";
-import { lessonPeople, lessonScope } from "@/lib/game/lesson-scope";
+import {
+  lessonPeople,
+  lessonScope,
+  QUESTION_RULES_VERSION,
+} from "@/lib/game/lesson-scope";
 import { checkLessonSession } from "@/lib/server/lesson-session";
 export async function POST(request: Request) {
   try {
@@ -67,6 +72,7 @@ export async function POST(request: Request) {
           types,
           lesson.question_count,
           Object.keys(progress.mistakes),
+          content.people,
         );
       } catch (error) {
         if (error instanceof PublicError) throw new HttpError(error.message);
@@ -83,7 +89,9 @@ export async function POST(request: Request) {
               Object.keys(progress.mistakes),
             );
       if (body.mode === "mistakes")
-        questions = questions.filter((q) => q.key in progress.mistakes);
+        questions = spreadQuestions(
+          questions.filter((q) => q.key in progress.mistakes),
+        );
       questions = questions.slice(0, body.mode === "exam" ? 20 : body.count);
     }
     if (!questions.length)
@@ -98,6 +106,7 @@ export async function POST(request: Request) {
         public_questions: questions.map(publicQuestion),
         settings: {
           ...content.settings,
+          question_version: QUESTION_RULES_VERSION,
           ...(lesson
             ? {
                 lesson_scope: lessonScope(

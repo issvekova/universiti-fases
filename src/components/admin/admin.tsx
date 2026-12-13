@@ -753,6 +753,25 @@ export function Admin({ tab }: { tab: string }) {
                   {field("last_name", "Фамилия")}
                   {field("first_name", "Имя")}
                   {field("patronymic", "Отчество")}
+                  <label>
+                    Пол
+                    <select
+                      value={String(edit.gender || "auto")}
+                      onChange={(e) =>
+                        setEdit({ ...edit, gender: e.target.value })
+                      }
+                    >
+                      <option value="auto">
+                        Определять по имени и отчеству
+                      </option>
+                      <option value="male">Мужской</option>
+                      <option value="female">Женский</option>
+                    </select>
+                    <small>
+                      Если имя неоднозначное, выберите пол вручную для подбора
+                      вариантов ответа.
+                    </small>
+                  </label>
                   {field("role", "Полная должность")}
                   {field("department", "Подразделение")}
                   {sectionSelect}

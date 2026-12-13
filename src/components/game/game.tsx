@@ -17,12 +17,17 @@ import {
   generateLessonQuestions,
   generateExamQuestions,
   publicQuestion,
+  spreadQuestions,
   applyProgress,
   gameResult,
 } from "@/lib/game/engine";
 import { fullName } from "@/lib/config";
 import { randomId } from "@/lib/random-id";
-import { lessonPeople, lessonScope } from "@/lib/game/lesson-scope";
+import {
+  lessonPeople,
+  lessonScope,
+  QUESTION_RULES_VERSION,
+} from "@/lib/game/lesson-scope";
 import type { GameConfig } from "./setup";
 import type { GameSession, Question, AnswerResult, GameResult } from "@/types";
 type LocalState = {
@@ -151,7 +156,7 @@ export function Game({
             throw new PublicError("Урок не найден");
           const currentScope = lesson
             ? lessonScope(content.people, lesson, content.lessons)
-            : undefined;
+            : QUESTION_RULES_VERSION;
           const saved = localStorage.getItem(key);
           if (saved) {
             try {
@@ -186,6 +191,7 @@ export function Game({
                 ),
                 lesson.question_count,
                 Object.keys(progress.mistakes),
+                content.people,
               )
             : config.mode === "exam"
               ? generateExamQuestions(
@@ -199,7 +205,9 @@ export function Game({
                   Object.keys(progress.mistakes),
                 );
           if (config.mode === "mistakes")
-            questions = questions.filter((q) => q.key in progress.mistakes);
+            questions = spreadQuestions(
+              questions.filter((q) => q.key in progress.mistakes),
+            );
           if (!lesson) questions = questions.slice(0, config.count);
           if (!questions.length)
             throw new PublicError(

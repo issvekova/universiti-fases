@@ -274,11 +274,20 @@ export function Dashboard() {
             <div className="progress-label">
               <span>Открыто достижений</span>
               <strong>
-                {Object.keys(progress.achievement_dates).length} / 6
+                {
+                  achievements.filter((a) => progress.achievement_dates[a.id])
+                    .length
+                }{" "}
+                / {achievements.length}
               </strong>
             </div>
             <ProgressBar
-              value={(Object.keys(progress.achievement_dates).length / 6) * 100}
+              value={
+                (achievements.filter((a) => progress.achievement_dates[a.id])
+                  .length /
+                  achievements.length) *
+                100
+              }
             />
           </div>
           <div className="tip-card">

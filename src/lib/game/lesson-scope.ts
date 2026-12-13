@@ -1,4 +1,7 @@
 import type { Lesson, Person } from "@/types";
+import { personGender } from "./gender";
+
+export const QUESTION_RULES_VERSION = "balanced-gender-v3";
 
 export function lessonPeople(
   people: Person[],
@@ -33,12 +36,18 @@ export function lessonScope(
   lessons: Lesson[] = [],
 ): string {
   return JSON.stringify([
-    "coverage-v2",
+    QUESTION_RULES_VERSION,
     lesson.section_id,
     lesson.types,
     lesson.question_count,
     lessonPeople(people, lesson, lessons)
-      .map((p) => p.id)
+      .map((p) => `${p.id}:${personGender(p)}`)
+      .sort(),
+    people
+      .filter(
+        (p) => p.published && !p.archived && p.section_id === lesson.section_id,
+      )
+      .map((p) => `${p.id}:${personGender(p)}`)
       .sort(),
   ]);
 }

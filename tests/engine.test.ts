@@ -71,7 +71,7 @@ describe("question engine", () => {
     }
     expect(generateExamQuestions([], ["name"])).toEqual([]);
     expect(
-      generateExamQuestions(demoPeople.slice(0, 2), ["name"]),
+      generateExamQuestions([demoPeople[0], demoPeople[2]], ["name"]),
     ).toHaveLength(2);
   });
   it("does not reveal answer IDs through public keys or matching columns", () => {
@@ -127,7 +127,7 @@ describe("question engine", () => {
   });
   it("does not exceed available questions", () => {
     expect(
-      generateQuestions(demoPeople.slice(0, 2), ["name"], 20),
+      generateQuestions([demoPeople[0], demoPeople[2]], ["name"], 20),
     ).toHaveLength(2);
   });
   it("calculates first, second and duplicate rewards", () => {

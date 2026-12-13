@@ -20,6 +20,12 @@ beforeAll(async () => {
   await db.exec(
     readFileSync("database/migrations/004_public_ranking.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync("database/migrations/005_lesson_description.sql", "utf8"),
+  );
+  await db.exec(
+    readFileSync("database/migrations/006_gender_achievements.sql", "utf8"),
+  );
   await db.query(
     "insert into accounts(id,login,password_hash) values($1,'user1','test'),($2,'user2','test')",
     [uid, other],

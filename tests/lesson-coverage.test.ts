@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { demoLessons, demoPeople } from "@/lib/data/demo";
 import { generateLessonQuestions } from "@/lib/game/engine";
-import { lessonPeople, lessonScope } from "@/lib/game/lesson-scope";
+import {
+  lessonPeople,
+  lessonScope,
+  QUESTION_RULES_VERSION,
+} from "@/lib/game/lesson-scope";
 import { questionLabels } from "@/lib/config";
 import type { QuestionType } from "@/types";
 
@@ -79,7 +83,7 @@ describe("lesson coverage", () => {
     expect(
       lessonScope(people, { ...lessons[2], types: ["name"] }, lessons),
     ).not.toBe(scope);
-    expect(JSON.parse(scope)[0]).toBe("coverage-v2");
+    expect(JSON.parse(scope)[0]).toBe(QUESTION_RULES_VERSION);
   });
 
   it.each([8, 9, 15, 17])(
@@ -105,6 +109,8 @@ describe("lesson coverage", () => {
           groups[i],
           lessons[i].types,
           10,
+          [],
+          people,
         );
         expect(new Set(questions.flatMap((q) => q.person_ids))).toEqual(
           new Set(groups[i].map((p) => p.id)),

@@ -84,4 +84,32 @@ export const achievements = [
     goal: 0,
     value: (p: Progress) => p.lessons.length,
   },
+  {
+    id: "circle25",
+    title: "Широкий круг",
+    description: "Познакомьтесь с 25 людьми",
+    goal: 25,
+    value: (p: Progress) => p.studied.length,
+  },
+  {
+    id: "circle50",
+    title: "Свои повсюду",
+    description: "Познакомьтесь с 50 людьми",
+    goal: 50,
+    value: (p: Progress) => p.studied.length,
+  },
+  {
+    id: "correct100",
+    title: "Сотня открытий",
+    description: "Ответьте правильно с первой попытки на 100 вопросов",
+    goal: 100,
+    value: (p: Progress) => p.correct,
+  },
+  {
+    id: "exam100",
+    title: "Блестящий результат",
+    description: "Завершите экзамен без единой ошибки",
+    goal: 100,
+    value: (p: Progress) => p.exam_best,
+  },
 ];

@@ -15,7 +15,7 @@ type SessionRow = {
   user_id: string;
   mode: string;
   lesson_id: string | null;
-  settings: Settings & { lesson_scope?: string };
+  settings: Settings & { lesson_scope?: string; question_version?: string };
   questions: Question[];
   public_questions: unknown[];
   index: number;

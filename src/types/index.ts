@@ -3,6 +3,7 @@ export type Person = {
   first_name: string;
   last_name: string;
   patronymic: string;
+  gender?: "auto" | "male" | "female";
   role: string;
   department: string;
   section_id: string;

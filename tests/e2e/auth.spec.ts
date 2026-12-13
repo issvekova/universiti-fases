@@ -19,12 +19,13 @@ test("owner adds a person beyond the initial dataset with a persistent photo", a
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Фамилия", { exact: true }).fill("Тестовая");
   await dialog.getByLabel("Имя", { exact: true }).fill("Марина");
+  await dialog.getByRole("combobox", { name: /^Пол\s/ }).selectOption("female");
   await dialog
     .getByLabel("Полная должность", { exact: true })
     .fill("Координатор нового направления");
-  await expect(dialog.getByRole("combobox", { name: "Раздел", exact: true })).toHaveValue(
-    section.id,
-  );
+  await expect(
+    dialog.getByRole("combobox", { name: "Раздел", exact: true }),
+  ).toHaveValue(section.id);
   await dialog.locator('input[type="file"]').setInputFiles({
     name: "new-person.png",
     mimeType: "image/png",
@@ -50,6 +51,7 @@ test("owner adds a person beyond the initial dataset with a persistent photo", a
   );
   expect(created).toMatchObject({
     first_name: "Марина",
+    gender: "female",
     last_name: "Тестовая",
     section_id: section.id,
     published: true,
@@ -71,7 +73,9 @@ test("owner adds a person beyond the initial dataset with a persistent photo", a
         p.published && !p.archived,
     ).length,
   );
-  const archived = await page.request.post("/api/admin", {data:{entity:"people",data:{...created,archived:true}}});
+  const archived = await page.request.post("/api/admin", {
+    data: { entity: "people", data: { ...created, archived: true } },
+  });
   expect(archived.status()).toBe(200);
 });
 test("registration, server progress, another browser and access denial", async ({

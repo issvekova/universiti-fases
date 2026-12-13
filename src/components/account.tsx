@@ -44,7 +44,7 @@ export function Achievements() {
             BookOpen,
             GraduationCap,
             Sparkles,
-          ][i];
+          ][i % 6];
           return (
             <div
               className={`card achievement ${earned ? "earned" : ""}`}

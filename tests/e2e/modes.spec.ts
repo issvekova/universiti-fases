@@ -96,6 +96,16 @@ test("responsive screenshots and no horizontal overflow", async ({
     "/admin/settings",
   ]) {
     await page.goto(route);
+    if (route === "/achievements") {
+      await expect(page.locator(".achievement")).toHaveCount(10);
+      await expect(
+        page.getByRole("heading", { name: "Блестящий результат" }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: `test-results/achievements-${info.project.name}.png`,
+        fullPage: true,
+      });
+    }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
