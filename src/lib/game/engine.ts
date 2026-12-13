@@ -1,5 +1,4 @@
 import { randomId } from "@/lib/random-id";
-import { PublicError } from "@/lib/errors";
 import { personGender } from "./gender";
 import type {
   Person,
@@ -68,6 +67,33 @@ export function spreadQuestions(
   }
   return result;
 }
+// Keep the regular name key so a different format cannot earn duplicate XP.
+function surnameQuestion(p: Person): Question {
+  const [initial, ...rest] = Array.from(p.last_name.trim());
+  const letter = initial.toUpperCase();
+  const alphabet = /^[A-Z]$/.test(letter)
+    ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    : "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ";
+  const answer = randomId();
+  const options = shuffle(
+    Array.from(alphabet).filter((value) => value !== letter),
+  )
+    .slice(0, 3)
+    .map((label) => ({ id: randomId(), label }));
+  return {
+    id: randomId(),
+    key: `name:${p.id}`,
+    type: "name",
+    prompt: "С какой буквы начинается фамилия?",
+    statement: `_${rest.join("")} ${p.first_name} — ${roleLabel(p)}`,
+    person: p.photo_url ? p : undefined,
+    options: shuffle([...options, { id: answer, label: letter }]),
+    answer,
+    person_ids: [p.id],
+    explanation: `${fullName(p)} — ${roleLabel(p)}`,
+  };
+}
+
 export function generateQuestions(
   input: Person[],
   types: QuestionType[],
@@ -203,6 +229,15 @@ export function generateQuestions(
       q.left = q.left?.map((o) => ({ ...o, id: leftTokens.get(o.id)! }));
       questions.push(q);
     }
+  // Keep the name format playable even without a comparison group.
+  if (types.includes("name")) {
+    const keys = new Set(questions.map((q) => q.key));
+    const subjects = new Set(input.map((p) => p.id));
+    for (const p of people) {
+      if (subjects.has(p.id) && p.last_name.trim() && !keys.has(`name:${p.id}`))
+        questions.push(surnameQuestion(p));
+    }
+  }
   return spreadQuestions(questions, count, priority);
 }
 // Cover every lesson member as a question subject, not merely a distractor.
@@ -234,11 +269,12 @@ export function generateLessonQuestions(
     q.person_ids.forEach((id) => uncovered.delete(id));
     if (!uncovered.size) break;
   }
-  if (uncovered.size) {
-    const names = people.filter((p) => uncovered.has(p.id)).map(fullName);
-    throw new PublicError(
-      `Не удалось составить задания для всех людей урока: ${names.join(", ")}. Проверьте пол, фотографии, имена, должности и доступные форматы заданий. Для вариантов ответа нужны хотя бы два человека одного пола в разделе.`,
-    );
+  // A single card needs no comparison group, even in matching-only lessons.
+  for (const p of people) {
+    if (!uncovered.delete(p.id) || !p.last_name.trim()) continue;
+    const question = surnameQuestion(p);
+    selected.push(question);
+    selectedKeys.add(question.key);
   }
   for (const q of pool) {
     if (selected.length >= count) break;

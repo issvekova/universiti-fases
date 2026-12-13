@@ -111,13 +111,12 @@ describe("question engine", () => {
     expect(
       generateQuestions(people, ["role", "photo-role", "boolean"], 20),
     ).toHaveLength(0);
-    expect(
-      generateQuestions(
-        [{ ...demoPeople[0], published: false }, demoPeople[1]],
-        ["name"],
-        10,
-      ),
-    ).toHaveLength(0);
+    const remaining = generateQuestions(
+      [{ ...demoPeople[0], published: false }, demoPeople[1]],
+      ["name"],
+      10,
+    );
+    expect(remaining.flatMap((q) => q.person_ids)).toEqual([demoPeople[1].id]);
     expect(generateQuestions([], ["matching"], 10)).toHaveLength(0);
   });
   it("does not leak the name or role with a portrait", () => {

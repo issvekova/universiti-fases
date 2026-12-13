@@ -14,6 +14,7 @@ import { Plus, Settings, Users, BookOpen, ShieldCheck } from "lucide-react";
 import { useApp } from "@/components/provider";
 import { Empty, Modal, Portrait } from "@/components/ui";
 import { fullName, questionLabels } from "@/lib/config";
+import { personGender } from "@/lib/game/gender";
 import { personSchema } from "@/lib/validation";
 import type { Person, Section, Lesson } from "@/types";
 type Row = Record<string, unknown>;
@@ -57,6 +58,10 @@ export function Admin({ tab }: { tab: string }) {
   const [imports, setImports] = useState<Row[]>([]);
   const [importError, setImportError] = useState("");
   const [settings, setSettings] = useState<Row>({ ...content.settings });
+  const missingGender =
+    tab === "people"
+      ? data.people.filter((p) => p.published && !p.archived && !personGender(p))
+      : [];
   const load = async () => {
     const r = await fetch("/api/admin");
     const d = await r.json();
@@ -388,6 +393,16 @@ export function Admin({ tab }: { tab: string }) {
           {tab === "people" && (
             <div className="card panel" style={{ marginBottom: 20 }}>
               <h2>Люди университета</h2>
+              {missingGender.length > 0 && (
+                <p className="notice">
+                  <strong>Укажите пол вручную</strong>
+                  <br />
+                  {missingGender.map(fullName).join(", ")}
+                  <br />
+                  Пока пол не указан, в уроках будет вопрос о фамилии без
+                  сравнения с другими людьми.
+                </p>
+              )}
               <p>
                 Всего карточек: {data.people.length}. В каждом разделе может
                 быть любое количество людей.

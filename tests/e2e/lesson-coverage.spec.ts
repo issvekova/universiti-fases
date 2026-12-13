@@ -20,6 +20,9 @@ test("three lessons cover five, the remaining twelve, and all seventeen for acco
   const people = demoPeople
     .slice(0, 17)
     .map((p) => ({ ...p, id: crypto.randomUUID(), section_id: section.id }));
+  // An unfamiliar name must not block publication or either kind of session.
+  people[0].first_name = "Саша";
+  people[0].patronymic = "";
   const lessons = demoLessons.slice(6).map((l) => ({
     ...l,
     id: crypto.randomUUID(),
@@ -58,6 +61,12 @@ test("three lessons cover five, the remaining twelve, and all seventeen for acco
       expect(started.status()).toBe(200);
       const session = await started.json();
       expect(session.questions).toHaveLength(expected.length);
+      if (expected.includes(people[0]))
+        expect(session.questions).toContainEqual(
+          expect.objectContaining({
+            prompt: "С какой буквы начинается фамилия?",
+          }),
+        );
       for (let index = 0; index < session.questions.length; index++) {
         const response = await page.request.post("/api/game/answer", {
           data: {

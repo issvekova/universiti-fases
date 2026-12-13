@@ -11,6 +11,8 @@ import {
   generateExamQuestions,
   generateLessonQuestions,
   applyProgress,
+  publicQuestion,
+  validateAnswer,
 } from "@/lib/game/engine";
 import { personGender } from "@/lib/game/gender";
 import type { Question, QuestionType } from "@/types";
@@ -38,12 +40,43 @@ function checkGender(q: Question) {
   );
 }
 describe("balanced questions and gender pools", () => {
+  it("includes Марфа without a patronymic in a lesson with female options", () => {
+    const person = { ...demoPeople[1], first_name: "Марфа", patronymic: "" };
+    const other = demoPeople[3];
+    const questions = generateLessonQuestions(
+      [person, other, demoPeople[0], demoPeople[2]],
+      ["name"],
+      4,
+    );
+    const question = questions.find((q) => q.person?.id === person.id);
+    expect(question?.options.map((o) => o.label).sort()).toEqual(
+      [fullName(person), fullName(other)].sort(),
+    );
+  });
   it("keeps all six formats within one gender, including false statements", () => {
     const questions = generateQuestions(demoPeople, types, 500);
     expect(new Set(questions.map((q) => q.type)).size).toBe(6);
     questions.forEach(checkGender);
   });
-  it("uses explicit gender before name inference and excludes ambiguous cards", () => {
+  it("uses same-gender options for the reported names and letters for a lone participant", () => {
+    const people = ["Арина", "Динар", "Николь"].map((first_name, i) => ({
+      ...demoPeople[i],
+      first_name,
+      patronymic: "",
+    }));
+    expect(people.map(personGender)).toEqual(["female", "male", "female"]);
+    const questions = generateLessonQuestions(people, ["name"], 10);
+    expect(questions).toHaveLength(3);
+    for (const q of questions) {
+      if (q.person_ids[0] === people[1].id)
+        expect(q.options.every((o) => o.label.length === 1)).toBe(true);
+      else
+        expect(q.options.map((o) => o.label).sort()).toEqual(
+          [fullName(people[0]), fullName(people[2])].sort(),
+        );
+    }
+  });
+  it("uses explicit gender first and keeps unfamiliar names in a playable lesson", () => {
     expect(personGender({ first_name: "Саша", patronymic: "" })).toBe(null);
     expect(
       personGender({ first_name: "Саша", patronymic: "", gender: "female" }),
@@ -51,11 +84,28 @@ describe("balanced questions and gender pools", () => {
     expect(
       personGender({ first_name: "Alex", patronymic: "", gender: "male" }),
     ).toBe("male");
-    expect(generateQuestions(demoPeople.slice(0, 2), types, 10)).toEqual([]);
-    const ambiguous = { ...demoPeople[0], first_name: "Саша", patronymic: "" };
-    expect(generateQuestions([ambiguous, demoPeople[2]], types, 10)).toEqual(
-      [],
-    );
+    const ambiguous = {
+      ...demoPeople[0],
+      first_name: "Саша",
+      patronymic: "",
+      photo_url: "",
+    };
+    const group = [ambiguous, ...demoPeople.slice(1, 5)];
+    for (const formats of [types, ["matching"] as QuestionType[]]) {
+      const lesson = generateLessonQuestions(group, formats, 5);
+      const q = lesson.find((item) => item.person_ids.includes(ambiguous.id))!;
+      expect(q.person_ids).toEqual([ambiguous.id]);
+      expect(new Set(q.options.map((o) => o.label)).size).toBe(4);
+      expect(q.options.find((o) => o.id === q.answer)?.label).toBe("В");
+      expect(validateAnswer(publicQuestion(q), q.answer)).toBe(true);
+      expect(publicQuestion(q)).not.toHaveProperty("answer");
+      expect(publicQuestion(q).statement).not.toContain(ambiguous.last_name);
+      expect(
+        generateQuestions(group, types, 500, [q.key]).some(
+          (item) => item.key === q.key,
+        ),
+      ).toBe(true);
+    }
   });
   it("covers each person before repeating subjects and avoids consecutive repeats with mistake priorities", () => {
     for (let run = 0; run < 10; run++) {

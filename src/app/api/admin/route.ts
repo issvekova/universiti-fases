@@ -13,8 +13,7 @@ import {
   lessonSchema,
   settingsSchema,
 } from "@/lib/validation";
-import { generateQuestions } from "@/lib/game/engine";
-import type { Person } from "@/types";
+import { generateLessonQuestions } from "@/lib/game/engine";
 import { query } from "@/lib/db/database";
 export async function GET() {
   try {
@@ -127,15 +126,12 @@ export async function POST(request: Request) {
         .eq("section_id", input.section_id);
       if (pe || people?.length !== input.person_ids.length)
         throw new HttpError("Выберите людей из этого раздела");
-      const generated = generateQuestions(
-        people as Person[],
-        input.types,
-        input.question_count,
-      );
-      if (input.published && generated.length < input.question_count)
-        throw new HttpError(
-          `Доступно ${generated.length} вопросов. Уменьшите количество или добавьте людей.`,
-        );
+      if (
+        input.published &&
+        !generateLessonQuestions(people, input.types, input.question_count)
+          .length
+      )
+        throw new HttpError("Выберите опубликованные карточки для урока.");
       const { data, error } = await db
         .from("lessons")
         .upsert(input)

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { PublicError } from "@/lib/errors";
 import {
   authenticated,
   checkOrigin,
@@ -66,18 +65,13 @@ export async function POST(request: Request) {
     ).filter((t) => content.settings.enabled_types.includes(t));
     let questions;
     if (lesson) {
-      try {
-        questions = generateLessonQuestions(
-          people,
-          types,
-          lesson.question_count,
-          Object.keys(progress.mistakes),
-          content.people,
-        );
-      } catch (error) {
-        if (error instanceof PublicError) throw new HttpError(error.message);
-        throw error;
-      }
+      questions = generateLessonQuestions(
+        people,
+        types,
+        lesson.question_count,
+        Object.keys(progress.mistakes),
+        content.people,
+      );
     } else {
       questions =
         body.mode === "exam"

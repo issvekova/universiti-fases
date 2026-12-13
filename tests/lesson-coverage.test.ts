@@ -70,9 +70,13 @@ describe("lesson coverage", () => {
       role: "Одна роль",
       department: "Один отдел",
     }));
-    expect(() => generateLessonQuestions(ambiguous, ["role"], 10)).toThrow(
-      "Не удалось составить задания для всех людей",
+    const questions = generateLessonQuestions(ambiguous, ["role"], 10);
+    expect(new Set(questions.flatMap((q) => q.person_ids))).toEqual(
+      new Set(ambiguous.map((p) => p.id)),
     );
+    expect(
+      questions.every((q) => q.options.every((o) => o.label.length === 1)),
+    ).toBe(true);
     expect(generateLessonQuestions([], types, 10)).toEqual([]);
   });
 
